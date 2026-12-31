@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Keyline: Email OTP API</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#05060f;--card:#0d1024;--line:#232848;--text:#eef0ff;--mute:#959bc0;--a:#7c5cff;--b:#3b82f6}
+*{box-sizing:border-box;margin:0}body{background:radial-gradient(900px 500px at 50% -100px,#1d2463,transparent),var(--bg);color:var(--text);font:15px/1.6 Manrope,system-ui,sans-serif;min-height:100vh}
+main{max-width:1100px;margin:auto;padding:20px}nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}nav b{margin-right:auto;font-size:20px}
+button,input{font:inherit;border-radius:10px;padding:10px 16px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+button{cursor:pointer;font-weight:600}.p{background:linear-gradient(100deg,var(--a),var(--b));border:0;box-shadow:0 6px 24px #5b4bff55}
+h1{font-size:clamp(32px,6vw,62px);line-height:1.1;text-align:center;margin:70px auto 16px;max-width:800px;letter-spacing:-.03em}h2{margin:28px 0 12px}
+.c{text-align:center;color:var(--mute)}.card{background:linear-gradient(160deg,#12163099,#0a0c1c);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:20px}.card strong{font-size:28px;display:block}
+pre{overflow:auto;font-size:13px;color:#b9d4ff;margin:10px 0}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td{padding:9px;border-bottom:1px solid var(--line)}
+.bars{display:flex;gap:6px;height:160px;align-items:flex-end}.bars div{flex:1;background:linear-gradient(var(--a),#3b82f622);border-radius:6px 6px 0 0;font-size:10px;text-align:center}
+form{max-width:360px;margin:40px auto;display:grid;gap:10px}#msg{position:fixed;bottom:16px;left:16px;right:16px;text-align:center}#msg:not(:empty){background:var(--card);border:1px solid var(--a);border-radius:12px;padding:12px}
+nav button{display:inline-flex;gap:10px;align-items:center}nav .on{border-color:var(--a);box-shadow:0 0 20px #7c5cff66}
+svg.chart{width:100%;display:block;filter:drop-shadow(0 0 6px #7c5cff88)}.two{display:grid;gap:12px;grid-template-columns:2fr 1fr;margin-top:12px}
+.donut{width:150px;height:150px;border-radius:50%;margin:12px auto;mask:radial-gradient(circle,#0000 52px,#000 53px)}.docs{display:grid;gap:16px;grid-template-columns:170px 1fr 1.2fr;margin-top:20px}
+@media(min-width:800px){.app main{margin-left:220px}.app nav{position:fixed;inset:0 auto 0 0;width:200px;flex-direction:column;align-items:stretch;padding:20px 14px;border-right:1px solid var(--line);background:var(--bg)}.app nav b{margin:0 0 20px}.app #nav{display:grid;gap:8px}}
+@media(max-width:800px){.two,.docs{grid-template-columns:1fr}}
+</style>
+<main><nav><b>Keyline</b><span id="nav"></span></nav><div id="view"></div><div id="msg" role="status"></div></main>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+let token=sessionStorage.getItem('t'),newKey='';
+const say=m=>{$('msg').textContent=m;setTimeout(()=>$('msg').textContent='',4000)};
+async function api(path,body,method){
+  const r=await fetch('/api/'+path,{method:method||(body?'POST':'GET'),headers:{'content-type':'application/json',authorization:'Bearer '+token},body:body&&JSON.stringify(body)});
+  const j=await r.json().catch(()=>({message:'Server is unavailable. Try again.'}));
+  if(!j.success){if(r.status==401&&path!='login'){token=null;sessionStorage.clear();go('auth')}say(j.message);throw j}
+  return j;
+}
+const base=location.origin+'/api/v1/otp';
+const samples={
+cURL:`curl -X POST ${base}/send \\
+ -H "Authorization: Bearer $KEY" \\
+ -H "Content-Type: application/json" \\
+ -d '{"email":"user@example.com"}'`,
+JavaScript:`// server-side only
+await fetch("${base}/verify",{method:"POST",
+ headers:{Authorization:"Bearer "+process.env.KEY,"Content-Type":"application/json"},
+ body:JSON.stringify({email,otp,verification_id})});`,
+Python:`requests.post("${base}/send",
+ headers={"Authorization": f"Bearer {KEY}"},
+ json={"email": "user@example.com"}, timeout=15)`};
+let lang='cURL';
+const code=()=>`<div class="card">${Object.keys(samples).map(k=>`<button class="${k==lang?'p':''}" onclick="lang='${k}';go(page)">${k}</button> `).join('')}<pre>${esc(samples[lang])}</pre><button onclick="navigator.clipboard.writeText(samples[lang]).then(()=>say('Copied'))">Copy code</button></div>`;
+let page;
+async function go(p){
+  page=p;const v=$('view');
+  document.body.className=token?'app':'';
+  $('nav').innerHTML=(token?[['dash','▦ Dashboard'],['keys','⚿ API keys'],['docs','☰ Docs']]:[['home','Home'],['docs','Docs'],['auth','Log in']]).map(([k,n])=>`<button class="${k==p?'on':''}" onclick="go('${k}')">${n}</button> `).join('')+(token?'<button onclick="logout()">⏻ Log out</button>':'');
+  if(p=='home')v.innerHTML=`<h1>Email OTP Infrastructure, Built for Developers.</h1><p class="c">Send and verify six-digit email codes with two API calls.<br><br><button class="p" onclick="go('auth')">Get started free</button> <button onclick="go('docs')">Explore documentation</button></p><div class="card" style="margin-top:40px">Sample preview${area([[3,5,4,8,6,9,8,12],[2,3,3,6,4,7,6,9]],180)}</div><h2>Try the API</h2>${code()}<div class="grid"><div class="card"><b>Hashed codes</b><br>Codes are stored as HMAC-SHA-256 and work once.</div><div class="card"><b>Abuse limits</b><br>Cooldown, attempt and request limits.</div><div class="card"><b>Safe retries</b><br>Idempotency keys stop duplicate emails.</div></div>`;
+  if(p=='docs')v.innerHTML=`<div class="docs"><div><b>API reference</b><p>POST /send<br>POST /resend<br>POST /verify<br>Errors</p></div><div><h2>Send and verify a code</h2><p>Authenticate with <b>Authorization: Bearer sk_…</b> from your server only.</p><h2>Body</h2><p><b>email</b> (required), for every call.<br><b>otp</b> and <b>verification_id</b> (required), for verify.<br><b>Idempotency-Key</b> header (optional), for send and resend.</p><h2>Errors</h2><p>400 invalid input or code<br>401 invalid key<br>409 idempotency conflict<br>429 cooldown or rate limit<br>502 email delivery failed</p></div><div>${code()}<div class="card"><b>200 response from send</b><pre>{
+  "success": true,
+  "request_id": "…",
+  "data": {"verification_id": "…", "expires_in": 300},
+  "error": null
+}</pre></div></div></div>`;
+  if(p=='auth')v.innerHTML=`<form onsubmit="auth(event)"><h2>Your developer account</h2><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password (10+ characters)" minlength="10" required><button class="p" value="login">Log in</button><button value="register">Create account</button></form>`;
+  if(p!='dash'&&p!='keys')return;
+  v.innerHTML='<p class="c">Loading…</p>';
+  const {data:d}=await api('dashboard');if(page!=p)return;
+  if(p=='keys'){v.innerHTML=`<h2>API keys</h2><form onsubmit="makeKey(event)"><input name="n" placeholder="Key name" required><button class="p">Create key</button></form>${newKey?`<div class="card"><b>Copy now, shown only once</b><pre>${newKey}</pre></div>`:''}<div class="card scroll"><table>${d.keys.map(k=>`<tr><td>${esc(k.name)}<td>${esc(k.prefix)}…<td>Created ${k.created_at.slice(0,10)}<td>Used ${k.last_used_at?.slice(0,10)||'never'}<td>${k.revoked_at?'Revoked':`<button onclick="revoke(${+k.id})">Revoke</button>`}`).join('')||'<tr><td>No keys yet. Create your first one.'}</table></div>`;newKey='';return}
+  const t=d.totals,days=[...Array(14)].map((_,i)=>new Date(Date.now()-(13-i)*864e5).toISOString().slice(5,10)),s=k=>days.map(x=>d.daily.find(y=>y.day==x)?.[k]||0);
+  const parts=[['Verified',t.verified,'#7c5cff'],['Failed',t.failed,'#f472b6'],['Rate limited',t.limited,'#f59e0b'],['Delivery failed',t.delivery,'#ef4444']],sum=parts.reduce((a,x)=>a+x[1],0);
+  let at=0;const ring=sum?parts.map(([,n,c])=>`${c} ${at/sum*100}% ${(at+=n)/sum*100}%`).join():'#232848 0 100%';
+  v.innerHTML=`<div class="grid">${[['API requests',t.total,'n'],['OTPs sent',t.sent,'sent'],['Verified',t.verified,'ok'],['Failed checks',t.failed,'bad'],['Rate limited',t.limited],['Delivery failures',t.delivery]].map(([n,x,k])=>`<div class="card">${n}<strong>${x}</strong>${k?area([s(k)],36):''}</div>`).join('')}</div><div class="two"><div class="card">Last 14 days: requests (violet), sent (blue), verified (cyan)${area([s('n'),s('sent'),s('ok')],240)}<div class="c">${days[0]} to ${days[13]}</div></div><div class="card">Outcomes<div class="donut" style="background:conic-gradient(${ring})"></div>${parts.map(([n,x,c])=>`<div style="color:${c}">● ${n}: ${x}</div>`).join('')}</div></div><h2>Recent requests</h2><div class="card scroll"><table>${d.recent.map(l=>`<tr><td>${esc(l.endpoint)}<td>${l.status}<td>${l.ms} ms<td>${new Date(l.created_at).toLocaleString()}<td>${l.request_id}`).join('')||'<tr><td>Send a test OTP to see it here.'}</table></div>`;
+}
+function area(series,H){
+  const max=Math.max(1,...series.flat());
+  return `<svg class="chart" viewBox="0 0 600 ${H}" preserveAspectRatio="none" height="${H}">${series.map((a,i)=>{const dx=600/(a.length-1),y=n=>H-3-n/max*(H-8),c=['#7c5cff','#3b82f6','#22d3ee'][i];const line=a.map((n,j)=>j?`C${(j-.5)*dx} ${y(a[j-1])},${(j-.5)*dx} ${y(n)},${j*dx} ${y(n)}`:`M0 ${y(n)}`).join('');return `<path d="${line}V${H}H0Z" fill="${c}" opacity=".16"/><path d="${line}" fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/>`}).join('')}</svg>`;
+}
+async function auth(e){e.preventDefault();const a=e.submitter.value,j=await api(a,Object.fromEntries(new FormData(e.target)));if(a=='login'){token=j.data.token;sessionStorage.setItem('t',token);go('dash')}else say(j.message)}
+async function makeKey(e){e.preventDefault();newKey=(await api('keys',{name:e.target.n.value})).data.key;go('keys')}
+async function revoke(id){await api('keys/'+id,null,'DELETE');go('keys')}
+async function logout(){await api('logout',{});token=null;sessionStorage.clear();go('home')}
+go(token?'dash':location.hash=='#verified'?'auth':'home');
+if(location.hash=='#verified')say('Email verified. Log in now.');
+</script></html>

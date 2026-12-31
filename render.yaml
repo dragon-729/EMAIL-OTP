@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: keyline-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - {key: OTP_SECRET, generateValue: true}
+      - {key: MAIL_PROVIDER, value: brevo}
+      - {key: SENDER_NAME, value: Keyline}
+      - {key: DATABASE_URL, sync: false}
+      - {key: APP_URL, sync: false}
+      - {key: BREVO_API_KEY, sync: false}
+      - {key: SENDER_EMAIL, sync: false}

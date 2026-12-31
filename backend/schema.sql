@@ -1,0 +1,10 @@
+create table if not exists developers(id bigserial primary key,email text unique not null,pass text not null,verify_hash text,verified boolean not null default false,created_at timestamptz default now());
+create table if not exists sessions(hash text primary key,developer_id bigint references developers on delete cascade,expires_at timestamptz not null);
+create table if not exists api_keys(id bigserial primary key,developer_id bigint references developers on delete cascade,name text not null,prefix text not null,hash text unique not null,created_at timestamptz default now(),last_used_at timestamptz,revoked_at timestamptz);
+create table if not exists otps(id uuid primary key,developer_id bigint references developers on delete cascade,email text not null,hash text not null,attempts int not null default 0,expires_at timestamptz not null,used_at timestamptz,created_at timestamptz default now());
+create table if not exists cooldowns(k text primary key,at timestamptz not null);
+create table if not exists rate_limits(k text,bucket bigint,n int not null default 1,primary key(k,bucket));
+create table if not exists idempotency(developer_id bigint references developers on delete cascade,k text,body_hash text not null,status int,response jsonb,created_at timestamptz default now(),primary key(developer_id,k));
+create table if not exists logs(id bigserial primary key,developer_id bigint references developers on delete cascade,endpoint text,status int,ms int,request_id uuid,created_at timestamptz default now());
+create index if not exists logs_dev on logs(developer_id,created_at desc);
+create index if not exists otps_dev on otps(developer_id,email);
